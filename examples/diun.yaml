@@ -1,0 +1,15 @@
+# Merge with the existing Diun configuration. Do not duplicate its scheduler.
+watch:
+  schedule: "0 6 * * *"
+notif:
+  webhook:
+    endpoint: http://Theo-Bot:8080/diun
+    method: POST
+    headers:
+      content-type: application/json
+      authorization: "Bearer REPLACE_WITH_SAME_DIUN_WEBHOOK_SECRET"
+    timeout: 10s
+
+# TheoNAS configures Diun with environment variables in its Compose service;
+# the equivalent of the header above is:
+#   DIUN_NOTIF_WEBHOOK_HEADERS_AUTHORIZATION=Bearer REPLACE_WITH_SAME_DIUN_WEBHOOK_SECRET

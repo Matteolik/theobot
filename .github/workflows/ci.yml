@@ -1,0 +1,94 @@
+name: CI
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust:
+    name: Rust checks and dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - name: Toolchain in use (pinned by rust-toolchain.toml)
+        run: rustc --version && cargo --version
+      - name: Verify the committed lockfile
+        run: git ls-files --error-unmatch Cargo.lock
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --all-targets
+      - name: Dependency advisory audit (RustSec)
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+      - name: Validate example Compose without starting services
+        run: |
+          temp="$(mktemp -d)"
+          cp compose.yaml "$temp/compose.yaml"
+          cp .env.example "$temp/.env"
+          (cd "$temp" && docker compose config --quiet)
+          rm -rf "$temp"
+
+  container:
+    name: Alpine image, Docker contract and end-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+      - name: Mirror the NAS layout (Docker storage on /volume3, as on TheoNAS)
+        run: |
+          sudo mkdir -p /volume3/@docker
+          f=/etc/docker/daemon.json
+          sudo sh -c "[ -f $f ] || echo '{}' > $f"
+          sudo sh -c "jq '.\"data-root\" = \"/volume3/@docker\"' $f > /tmp/daemon.json && mv /tmp/daemon.json $f"
+          sudo systemctl restart docker
+          docker version
+          docker info --format '{{.Driver}} {{.DockerRootDir}}'
+          test "$(docker info --format '{{.DockerRootDir}}')" = /volume3/@docker
+      - name: Build the Alpine image
+        run: docker build --pull -t theobot:ci .
+      - name: Image smoke test (binary, Docker CLI, Compose plugin)
+        run: |
+          set -x
+          docker image inspect theobot:ci --format 'size={{.Size}} bytes'
+          docker run --rm theobot:ci --version
+          docker run --rm --entrypoint docker theobot:ci --version
+          docker run --rm --entrypoint docker theobot:ci compose version
+          docker run --rm --entrypoint sh theobot:ci -c 'cat /etc/alpine-release; ldd /usr/local/bin/theobot || true; ls /usr/share/zoneinfo/Europe/Rome; command -v wget'
+          # Without configuration the binary must refuse to start, not crash.
+          out="$(docker run --rm theobot:ci 2>&1 || true)"
+          echo "$out"
+          echo "$out" | grep -q "TELEGRAM_TOKEN"
+          # AUTO is refused: there are no automatic updates.
+          out="$(docker run --rm -e AUTO=homepage theobot:ci 2>&1 || true)"
+          echo "$out" | grep -q "AUTO is not supported"
+      - name: Disposable Docker integration contract
+        env:
+          THEOBOT_DISPOSABLE_DOCKER_TEST: "1"
+        run: bash scripts/docker-contract.sh
+      - name: End-to-end with the Alpine image (fake Telegram/Kuma, local registry)
+        run: |
+          sudo env THEOBOT_DISPOSABLE_E2E=1 THEOBOT_E2E_IMAGE=theobot:ci bash e2e/setup.sh
+          sudo python3 -I e2e/e2e.py
+      - name: Memory of the idle bot after the scenarios
+        if: success()
+        run: |
+          sleep 20
+          docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' Theo-Bot
+          docker exec Theo-Bot sh -c 'for p in /proc/[0-9]*; do printf "%s " "$(cat $p/comm)"; grep VmRSS $p/status; done'
+      - name: Diagnostics
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs Theo-Bot 2>&1 | tail -200 || true
+          sudo cat /tmp/e2e-telegram.log /tmp/e2e-registry.log 2>/dev/null | tail -50 || true

@@ -1,0 +1,84 @@
+# The `theo-bot` Project (UGOS: /volume3/docker/theo-bot/docker-compose.yaml):
+# TheoBot and Diun, separate from Uptime Kuma. Diun lives here because it only
+# feeds TheoBot; the webhook stays on this project's private network.
+# Do not run two bots with the same Telegram token at the same time.
+services:
+  theo-bot:
+    image: ${THEOBOT_IMAGE:-ghcr.io/matteolik/theobot:weekly}
+    container_name: Theo-Bot
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      STACK_DIR: /volume3/docker
+      DATA_DIR: /volume3/docker/theo-bot/data
+      DOCKER_SOCK: /var/run/docker.sock
+      # Kuma is in another Project: reach its published port on the NAS.
+      KUMA_URL: http://host.docker.internal:3001
+      TZ: Europe/Rome
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - "8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /volume3/docker
+        target: /volume3/docker
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /volume3/docker/theo-bot/data
+        target: /volume3/docker/theo-bot/data
+        bind: {create_host_path: false}
+      - type: bind
+        source: /volume1
+        target: /vol1
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /volume2
+        target: /vol2
+        read_only: true
+        bind: {create_host_path: false}
+      # Also used for the free-space check: Docker storage lives on Vol 3.
+      - type: bind
+        source: /volume3
+        target: /vol3
+        read_only: true
+        bind: {create_host_path: false}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  diun:
+    image: crazymax/diun:4
+    container_name: diun
+    restart: unless-stopped
+    command: serve
+    volumes:
+      - /volume3/docker/diun:/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      TZ: Europe/Rome
+      LOG_LEVEL: info
+      DIUN_WATCH_WORKERS: "5"
+      DIUN_WATCH_SCHEDULE: "0 6 * * *"
+      DIUN_WATCH_JITTER: 30s
+      DIUN_PROVIDERS_DOCKER: "true"
+      DIUN_PROVIDERS_DOCKER_WATCHBYDEFAULT: "true"
+      DIUN_NOTIF_WEBHOOK_ENDPOINT: http://Theo-Bot:8080/diun
+      DIUN_NOTIF_WEBHOOK_METHOD: POST
+      DIUN_NOTIF_WEBHOOK_HEADERS_CONTENT-TYPE: application/json
+      DIUN_NOTIF_WEBHOOK_HEADERS_AUTHORIZATION: Bearer ${DIUN_WEBHOOK_SECRET:?}
+      DIUN_NOTIF_WEBHOOK_TIMEOUT: 10s

@@ -1,0 +1,42 @@
+name: Weekly image refresh
+on:
+  schedule:
+    - cron: "30 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: weekly-image
+  cancel-in-progress: false
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select latest numbered release tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="$(gh release view --json tagName --jq .tagName)"
+          [[ "$TAG" =~ ^v1\.[0-9]+\.[0-9]+$ ]]
+          git checkout --detach "$TAG"
+          test -f Cargo.lock
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:weekly" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+      - run: cargo test --locked --all-targets
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          docker build --pull --no-cache -t "$IMAGE" .
+          docker run --rm "$IMAGE" --version
+          docker run --rm --entrypoint docker "$IMAGE" compose version
+          docker push "$IMAGE"

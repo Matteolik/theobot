@@ -1,0 +1,10 @@
+.git
+.github
+target
+data
+.env
+*.secret
+*.db
+*.db-shm
+*.db-wal
+e2e

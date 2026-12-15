@@ -275,13 +275,21 @@ impl Telegram {
                 };
                 lines.insert(0, title);
             }
-            _ => lines.push("❓ Uptime Kuma non raggiungibile o pagina non valida.".into()),
+            (page, beats) => {
+                let reason = page
+                    .err()
+                    .or(beats.err())
+                    .map(|e| e.to_string())
+                    .unwrap_or_default();
+                warn!(url = %self.cfg.kuma_url, error = %reason, "Uptime Kuma status page not readable");
+                lines.push("❓ Uptime Kuma non raggiungibile o pagina non valida.".into())
+            }
         }
         lines.push(String::new());
         for (name, path) in &self.cfg.volumes {
             let line = match (fs2::available_space(path), fs2::total_space(path)) {
                 (Ok(free), Ok(total)) if total > 0 => format!(
-                    "💾 {name}: {:.1} GiB disponibili ({:.0}% occupato/non disponibile)",
+                    "💾 {name}: {:.0} GB liberi ({:.0}% usato)",
                     free as f64 / 1073741824.0,
                     100.0 * (1.0 - free as f64 / total as f64)
                 ),

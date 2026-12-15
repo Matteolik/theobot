@@ -13,11 +13,12 @@ services:
       STACK_DIR: /volume3/docker
       DATA_DIR: /volume3/docker/theo-bot/data
       DOCKER_SOCK: /var/run/docker.sock
-      # Kuma is in another Project: reach its published port on the NAS.
-      KUMA_URL: http://host.docker.internal:3001
+      # Kuma is in another Project: reach its published port on the NAS
+      # through this project's own gateway (same pattern as Homepage).
+      KUMA_URL: http://nas:3001
       TZ: Europe/Rome
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "nas:10.57.0.1"
     expose:
       - "8080"
     read_only: true
@@ -82,3 +83,10 @@ services:
       DIUN_NOTIF_WEBHOOK_HEADERS_CONTENT-TYPE: application/json
       DIUN_NOTIF_WEBHOOK_HEADERS_AUTHORIZATION: Bearer ${DIUN_WEBHOOK_SECRET:?}
       DIUN_NOTIF_WEBHOOK_TIMEOUT: 10s
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.57.0.0/24
+          gateway: 10.57.0.1

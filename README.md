@@ -183,6 +183,8 @@ expose the control plane. See [SECURITY.md](SECURITY.md).
 
 ## Distribution
 
+Every push to `main` that passes CI publishes the test tags `:main` and
+`:sha-<commit>` (for trying TheoBot on the NAS; overwritten, never a release).
 Release tags follow `v1.x.y` and publish `ghcr.io/matteolik/theobot:1.x.y`
 (never overwritten) and move `:weekly` to the same image, using the
 repository's GHCR permissions. Weekly builds use the latest published

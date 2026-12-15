@@ -92,3 +92,32 @@ jobs:
           docker ps -a
           docker logs Theo-Bot 2>&1 | tail -200 || true
           sudo cat /tmp/e2e-telegram.log /tmp/e2e-registry.log 2>/dev/null | tail -50 || true
+
+  test-image:
+    name: Publish test image (:main)
+    # Test tag for trying TheoBot on the NAS before a numbered release.
+    # Overwritten by every push to main; numbered and :weekly tags untouched.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [rust, container]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push ghcr.io/<owner>/theobot:main
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build --pull \
+            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            -t "$IMAGE:main" -t "$IMAGE:sha-${GITHUB_SHA::7}" .
+          docker run --rm "$IMAGE:main" --version
+          docker push "$IMAGE:main"
+          docker push "$IMAGE:sha-${GITHUB_SHA::7}"

@@ -29,18 +29,26 @@ pushed to a minimal local registry (`e2e/registry.py`).
 The first Rust draft, as received, was also run first on the same engine: its Docker contract
 failed until the fixture was corrected (see docs/review.md), then passed.
 
-## Prepared in CI, not yet executed (repository not created)
+## GitHub Actions (run 49496038981, commit 8f2e642, 2026-12-15)
 
-The `container` job builds the Alpine image with Rust 1.100.1 and `docker:28-cli`,
-smoke-tests it, moves the runner's Docker storage to `/volume3/@docker` and runs
-the Docker contract and all `e2e/` scenarios against that image.
+| Check | Result |
+| --- | --- |
+| Toolchain | rustc/cargo 1.100.1 (pinned) |
+| fmt, Clippy `-D warnings`, `cargo test --locked` | passed (35 tests, 1 ignored) |
+| `cargo audit` (239 crates) | no vulnerabilities; 1 warning: `chrono` unmaintained, lockfile-only optional dependency of `serde_with`, not compiled |
+| Alpine image build (`rust:1.100.1-alpine` → `docker:28-cli`, Alpine 3.22.2) | passed; image 80.5 MB; binary linked only to musl |
+| In-image tools | Docker CLI 28.5.2, Docker Compose v2.40.3, tzdata Europe/Rome, wget for the healthcheck |
+| Startup refusals | without configuration (missing token) and with `AUTO` set: explicit errors |
+| Docker contract (runner Docker storage moved to `/volume3/@docker`, overlayfs) | passed |
+| `e2e/` against the Alpine image | 22/22 passed, including `docker kill` during `applying` |
+| Idle memory after the scenarios | `theobot` 8.2 MB RSS; container cgroup 1.6 MiB |
+
+The first CI run failed only in the e2e harness: the Python test registry did
+not answer Docker's HTTPS probe in a way that triggers the plain-HTTP
+fallback. Fixed in the harness (`e2e/registry.py`), not in TheoBot.
 
 ## Not executed (required before 1.0.0)
 
-- Alpine/musl image build from the Dockerfile with Rust 1.100.1 and
-  `docker:28-cli`; `--version` and `docker compose version` smoke test in it
-  (CI job "Docker CLI, Compose and Alpine binary smoke test").
-- Docker contract on the GitHub runner (CI job).
 - Read-only checks on the NAS (no change to anything):
   `docker info --format '{{.DockerRootDir}} {{.Driver}} {{.ServerVersion}}'`,
   `docker compose version`, and the Compose labels of each project
@@ -48,5 +56,4 @@ the Docker contract and all `e2e/` scenarios against that image.
 - Observation mode on the NAS with a separate test bot.
 - Real Telegram API (the fake implements the same JSON methods), real Diun
   payloads, real Uptime Kuma status page.
-- Private registry authentication (`DOCKER_CONFIG`), long-running stability,
-  musl memory figures.
+- Private registry authentication (`DOCKER_CONFIG`), long-running stability.

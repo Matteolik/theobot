@@ -17,6 +17,16 @@ RE_UP = re.compile(r"^/v2/(.+)/blobs/uploads/([^/]*)$")
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def handle_one_request(self):
+        # Docker may try HTTPS first. Its fallback to plain HTTP needs the reply
+        # to a TLS ClientHello to start with "HTTP/" (as Go servers answer);
+        # Python would wait for a newline and then answer without a status line.
+        if self.rfile.peek(1)[:1] == b"\x16":
+            self.wfile.write(b"HTTP/1.0 400 Bad Request\r\n\r\nClient sent an HTTP request to an HTTPS server.\n")
+            self.close_connection = True
+            return
+        super().handle_one_request()
+
     def log_message(self, *a):
         pass
 

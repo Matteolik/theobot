@@ -13,12 +13,10 @@ services:
       STACK_DIR: /volume3/docker
       DATA_DIR: /volume3/docker/theo-bot/data
       DOCKER_SOCK: /var/run/docker.sock
-      # Kuma is in another Project: reach its published port on the NAS
-      # through this project's own gateway (same pattern as Homepage).
-      KUMA_URL: http://nas:3001
+      # Kuma is in another Project and its port is not published on the NAS
+      # (its first network is macvlan): join Kuma's network, as nas-bot did.
+      KUMA_URL: http://uptime-kuma:3001
       TZ: Europe/Rome
-    extra_hosts:
-      - "nas:10.57.0.1"
     expose:
       - "8080"
     read_only: true
@@ -58,6 +56,9 @@ services:
         target: /vol3
         read_only: true
         bind: {create_host_path: false}
+    networks:
+      - default
+      - kuma
     logging:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
@@ -85,8 +86,6 @@ services:
       DIUN_NOTIF_WEBHOOK_TIMEOUT: 10s
 
 networks:
-  default:
-    ipam:
-      config:
-        - subnet: 10.57.0.0/24
-          gateway: 10.57.0.1
+  kuma:
+    external: true
+    name: uptime-kuma_default

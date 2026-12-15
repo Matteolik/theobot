@@ -20,8 +20,8 @@ verification results in `VALIDATION.md`.
   container names `Theo-Bot` (final) and `nas-bot` (Python bot during the
   migration), case-insensitive. TheoBot identifies itself by container ID.
 - Own UGOS Project `theo-bot` with Diun, separate from Uptime Kuma; data in
-  `/volume3/docker/theo-bot/data`; Kuma read at `http://nas:3001` through the
-  project gateway (`10.57.0.1`);
+  `/volume3/docker/theo-bot/data`; Kuma read at `http://uptime-kuma:3001` by
+  joining Kuma's network `uptime-kuma_default` (its port is not published);
   Diun webhook `http://Theo-Bot:8080/diun` with a Bearer secret.
 - Used keyboards disappear after a press; outcome arrives as a new message.
 - `/status` shows free space as "X GB liberi (Y% usato)" as before; when Kuma

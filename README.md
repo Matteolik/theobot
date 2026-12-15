@@ -102,10 +102,11 @@ Ensure the dedicated data directory exists and is writable before launch.
 `compose.yaml` is the **`theo-bot` UGOS Project**, separate from Uptime Kuma:
 `Theo-Bot` plus Diun (which exists only to feed TheoBot). The Diun webhook
 (`http://Theo-Bot:8080/diun`, Bearer secret) stays on that project's private
-network; port 8080 is never published. Kuma is reached through its published
-port on the NAS through the project's own gateway (`http://nas:3001`, with
-`nas` = `10.57.0.1`, the same pattern Homepage uses). On TheoNAS
-`host.docker.internal` (`host-gateway`, the default bridge) did not reach it. Moving
+network; port 8080 is never published. Kuma's port is not published on the NAS
+(its first network is macvlan), so TheoBot also joins Kuma's network
+`uptime-kuma_default` (external) and reads `http://uptime-kuma:3001`, as the
+Python bot did inside that project. If the `uptime-kuma` project is recreated,
+recreate `theo-bot` too so it reattaches to the new network. Moving
 Diun out of the `uptime-kuma` project is part of the migration; until then the
 Python bot keeps receiving Diun's webhooks. Do not run two bots with the same
 Telegram token at the same time.
@@ -121,7 +122,7 @@ Telegram token at the same time.
 | DATA_DIR | /volume3/docker/theo-bot/data |
 | DOCKER_SOCK | /var/run/docker.sock |
 | DOCKER_CONFIG | optional mounted credential directory for private registries |
-| KUMA_URL / KUMA_SLUG | http://nas:3001 / nas |
+| KUMA_URL / KUMA_SLUG | http://uptime-kuma:3001 / nas |
 | CONFERMA / PROTECTED | comma-separated project lists (added to the mandatory ones) |
 | AUTO | not supported: startup is refused if it is set |
 | MIN_FREE_GIB | 5; Docker storage volume and database filesystem; 0 disables |

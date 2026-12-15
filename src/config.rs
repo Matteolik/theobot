@@ -214,7 +214,7 @@ impl Config {
         if !Path::new(&docker_socket).is_absolute() {
             bail!("DOCKER_SOCK must be an absolute Unix socket path")
         }
-        let kuma_url = read_var("KUMA_URL", "http://nas:3001")
+        let kuma_url = read_var("KUMA_URL", "http://uptime-kuma:3001")
             .trim_end_matches('/')
             .to_owned();
         let parsed = reqwest::Url::parse(&kuma_url).context("Invalid KUMA_URL")?;

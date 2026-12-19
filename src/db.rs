@@ -240,7 +240,7 @@ impl Db {
                     }
                 }
             } else {
-                Notice::text("Pulsante scaduto, già utilizzato o non valido.")
+                Notice::text("Pulsante scaduto o già usato. Per aggiornare ora usa /aggiorna.")
             };
             notice(tx, &result)?;
             offset(tx, next)

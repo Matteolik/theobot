@@ -33,6 +33,7 @@ pub fn config(path: &Path, mode: Mode) -> Arc<Config> {
         policies: Policies::from_lists(CONFIRM_DEFAULT, PROTECTED_DEFAULT).unwrap(),
         group_window: Duration::ZERO,
         confirm_ttl: Duration::from_secs(600),
+        notice_ttl: Duration::from_secs(7 * 86400),
         verify_timeout: Duration::from_secs(180),
         stable_period: Duration::from_secs(30),
         min_free_bytes: 5 * 1024 * 1024 * 1024,

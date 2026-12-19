@@ -175,7 +175,7 @@ pub async fn dispatch_loop(state: WebhookState) -> anyhow::Result<()> {
         state.db.dispatch_due(
             &state.cfg.policies,
             state.cfg.mode,
-            state.cfg.confirm_ttl.as_secs(),
+            state.cfg.notice_ttl.as_secs(),
         )?;
         if last_maintenance.elapsed() >= Duration::from_secs(60) {
             state.db.maintain_inbox()?;

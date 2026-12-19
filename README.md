@@ -130,6 +130,7 @@ Telegram token at the same time.
 | STABLE_SECONDS | 30 |
 | DIUN_GROUP_SECONDS | 120; quiet-window grouping capped at 3× window |
 | CONFIRM_TTL_SECONDS | 600 |
+| NOTICE_TTL_HOURS | 168 |
 | TELEGRAM_API_URL | unset (official API); only for end-to-end tests with a fake API |
 
 The webhook requires `POST /diun` and `Authorization: Bearer <secret>`.

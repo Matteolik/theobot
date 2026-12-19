@@ -190,3 +190,26 @@ fn illegal_job_transitions_fail_closed() {
         .is_err());
     assert_eq!(db.job(&job.id).unwrap().unwrap().state, "preparing");
 }
+
+#[test]
+fn diun_notice_buttons_outlive_the_short_confirmation_window() {
+    // A 06:00 Diun alert must still be actionable hours later (field report:
+    // the button pressed at 08:01 had expired after 10 minutes).
+    let d = tempdir().unwrap();
+    let cfg = common::config(d.path(), Mode::Live);
+    let path = d.path().join("db");
+    let db = Db::open(&path).unwrap();
+    assert!(db.ingest_event("1", "homepage", "a", "digest", 0).unwrap());
+    let week = 7 * 86400;
+    assert_eq!(db.dispatch_due(&cfg.policies, Mode::Live, week).unwrap(), 1);
+    let c = rusqlite::Connection::open(&path).unwrap();
+    let (n, min_left): (i64, i64) = c
+        .query_row(
+            "SELECT COUNT(*), MIN(expires) - CAST(strftime('%s','now') AS INTEGER) FROM confirmations",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(n, 2);
+    assert!(min_left > 6 * 86400, "{min_left}");
+}

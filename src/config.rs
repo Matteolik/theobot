@@ -111,6 +111,8 @@ pub struct Config {
     pub policies: Policies,
     pub group_window: Duration,
     pub confirm_ttl: Duration,
+    /// Lifetime of the Aggiorna/Ignora buttons on Diun notices (hours, default 7 days).
+    pub notice_ttl: Duration,
     pub verify_timeout: Duration,
     pub stable_period: Duration,
     pub min_free_bytes: u64,
@@ -261,6 +263,7 @@ impl Config {
             )?,
             group_window: Duration::from_secs(number("DIUN_GROUP_SECONDS", "120", 5, 900)?),
             confirm_ttl: Duration::from_secs(number("CONFIRM_TTL_SECONDS", "600", 30, 3600)?),
+            notice_ttl: Duration::from_secs(number("NOTICE_TTL_HOURS", "168", 1, 720)? * 3600),
             verify_timeout,
             stable_period,
             // 0 disables the free-space gate (for example when Docker storage is

@@ -6,7 +6,7 @@ GHCR are never overwritten.
 ## 1.0.0 — Unreleased
 
 First Rust version, replacing the Python `nas-bot` of TheoNAS. Not published
-and not installed on the NAS yet. Review findings are in `docs/review.md`,
+as a release yet; running on TheoNAS from the test image `:main`. Review findings are in `docs/review.md`,
 verification results in `VALIDATION.md`.
 
 ### Behaviour
@@ -16,6 +16,10 @@ verification results in `VALIDATION.md`.
   Ignora; every update starts from an owner action. Setting `AUTO` stops
   startup with an explicit error. Double confirmation for adguard, nginx,
   tailscale. A failed update is restored automatically.
+- Aggiorna/Ignora buttons on Diun alerts stay valid for 7 days
+  (`NOTICE_TTL_HOURS`, default 168); the second confirmation for adguard,
+  nginx, tailscale keeps the short window (`CONFIRM_TTL_SECONDS`, 600). An
+  expired button now points to `/aggiorna`.
 - Protected: uptime-kuma, diun, theobot, the bot's own project and the
   container names `Theo-Bot` (final) and `nas-bot` (Python bot during the
   migration), case-insensitive. TheoBot identifies itself by container ID.

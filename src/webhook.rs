@@ -109,7 +109,7 @@ async fn diun(State(s): State<WebhookState>, body: Bytes) -> StatusCode {
     match s.db.accept_diun(&key, &payload) {
         Ok(_) => StatusCode::ACCEPTED,
         Err(e) => {
-            warn!(error=%e,"Cannot persist Diun event");
+            warn!(error=%format!("{e:#}"),"Cannot persist Diun event");
             StatusCode::SERVICE_UNAVAILABLE
         }
     }

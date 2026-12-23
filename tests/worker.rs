@@ -228,3 +228,14 @@ fn polling_cannot_override_failed_delivery() {
     gate.set_delivery(true);
     assert!(!gate.ready());
 }
+
+#[test]
+fn blocked_message_shows_the_whole_cause() {
+    let e = anyhow::anyhow!("socket said no")
+        .context("Inspect container")
+        .context("Cannot prove TheoBot identity; refusing mutation");
+    let m = theobot::worker::blocked_message(&e);
+    assert!(m.contains("nessun container toccato"), "{m}");
+    assert!(m.contains("Cannot prove TheoBot identity"), "{m}");
+    assert!(m.contains("socket said no"), "{m}");
+}

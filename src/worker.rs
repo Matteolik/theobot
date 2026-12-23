@@ -49,7 +49,7 @@ impl Worker {
                 self.ttl(),
             )?,
             Err(e) => {
-                warn!(job=%job.id, project=%job.project, error=%e,"Recovery requires intervention");
+                warn!(job=%job.id, project=%job.project, error=%format!("{e:#}"),"Recovery requires intervention");
                 self.db.finish(&job,"recovery_required","🛑 Ripristino non verificato. Coda sospesa: controlla UGOS e i log, poi riavvia TheoBot per ritentare.",self.ttl())?;
             }
         }
@@ -98,18 +98,16 @@ impl Worker {
             self.manual_rollback(&job).await
         };
         if let Err(e) = result {
-            warn!(job=%job.id,project=%job.project,error=%e,"Job failed");
+            warn!(job=%job.id,project=%job.project,error=%format!("{e:#}"),"Job failed");
             let saved = self.db.job(&job.id)?.context("Job disappeared")?;
             match saved.state.as_str() {
                 "applying" | "verifying" | "rolling_back" | "recovery_required" => {
                     self.restore_job(&saved).await?
                 }
-                "preparing" | "pulling" => self.db.finish(
-                    &saved,
-                    "failed",
-                    "❌ Operazione bloccata prima della ricreazione. Controlla i log.",
-                    self.ttl(),
-                )?,
+                "preparing" | "pulling" => {
+                    self.db
+                        .finish(&saved, "failed", &blocked_message(&e), self.ttl())?
+                }
                 _ => return Err(e),
             }
         }
@@ -194,7 +192,7 @@ impl Worker {
         let pins = match self.db.retired_pins() {
             Ok(pins) => pins,
             Err(e) => {
-                warn!(error=%e,"Cannot list retired pins");
+                warn!(error=%format!("{e:#}"),"Cannot list retired pins");
                 return;
             }
         };
@@ -203,11 +201,11 @@ impl Worker {
             match self.engine.remove_pin(&pin).await {
                 Ok(true) => {
                     if let Err(e) = self.db.mark_cleaned(&pin.pin) {
-                        warn!(error=%e,"Cannot checkpoint cleanup");
+                        warn!(error=%format!("{e:#}"),"Cannot checkpoint cleanup");
                     }
                 }
                 Ok(false) => {}
-                Err(e) => warn!(error=%e,"Private tag cleanup deferred"),
+                Err(e) => warn!(error=%format!("{e:#}"),"Private tag cleanup deferred"),
             }
         }
     }
@@ -221,10 +219,17 @@ impl Worker {
                 // A failed persistence operation is not safe to ignore. Main will
                 // terminate; Docker restarts the container and recovery runs first.
                 Err(e) => {
-                    error!(error=%e,"Worker persistence failure");
+                    error!(error=%format!("{e:#}"),"Worker persistence failure");
                     return Err(e);
                 }
             }
         }
     }
+}
+
+/// Telegram text for a job stopped before any container was touched: the
+/// full error chain, shortened, so the owner sees the cause without the log.
+pub fn blocked_message(e: &anyhow::Error) -> String {
+    let reason: String = format!("{e:#}").chars().take(300).collect();
+    format!("❌ Operazione bloccata prima della ricreazione: nessun container toccato.\nMotivo: {reason}")
 }

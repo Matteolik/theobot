@@ -20,6 +20,9 @@ verification results in `VALIDATION.md`.
   (`NOTICE_TTL_HOURS`, default 168); the second confirmation for adguard,
   nginx, tailscale keeps the short window (`CONFIRM_TTL_SECONDS`, 600). An
   expired button now points to `/aggiorna`.
+- A job stopped before recreation reports the full cause in Telegram
+  ("nessun container toccato" + reason); warnings in the log print the whole
+  error chain instead of the outer message only.
 - Protected: uptime-kuma, diun, theobot, the bot's own project and the
   container names `Theo-Bot` (final) and `nas-bot` (Python bot during the
   migration), case-insensitive. TheoBot identifies itself by container ID.

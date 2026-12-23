@@ -264,7 +264,7 @@ impl DockerEngine {
         Ok(cs)
     }
     async fn self_container(&self) -> Result<Container> {
-        // Identify the container by its own ID (default hostname), never by a
+        // Identify the container by its own ID (see config::container_id), never by a
         // name alone: during the migration a Python "nas-bot" may still exist
         // next to "Theo-Bot".
         let hint = &self.cfg.self_id_hint;

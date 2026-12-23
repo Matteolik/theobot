@@ -93,8 +93,9 @@ containerd image store are supported.
 
 The project tree and database must be same-path read-only and writable binds,
 respectively; the three NAS volumes must be the expected read-only binds.
-Do not override the container hostname: TheoBot identifies its own container
-using the default Docker short container ID (its hostname) and accepts the
+TheoBot identifies its own container by the ID in Docker's own mounts
+(`/etc/hostname`, `/etc/hosts`, `/etc/resolv.conf` in `/proc/self/mountinfo`),
+so a hostname left over from an earlier container is harmless, and accepts the
 container names `Theo-Bot` and `nas-bot`. A Python `nas-bot` may keep running
 next to `Theo-Bot` during the migration (with a different Telegram token).
 Ensure the dedicated data directory exists and is writable before launch.

@@ -63,6 +63,8 @@ services:
   theo-bot:
     image: $IMAGE
     container_name: Theo-Bot
+    # Stale short ID, as left by a UGOS recreation (seen on TheoNAS, 23/12/2026).
+    hostname: 0123456789ab
     restart: unless-stopped
     init: true
     environment:

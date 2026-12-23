@@ -20,6 +20,9 @@ verification results in `VALIDATION.md`.
   (`NOTICE_TTL_HOURS`, default 168); the second confirmation for adguard,
   nginx, tailscale keeps the short window (`CONFIRM_TTL_SECONDS`, 600). An
   expired button now points to `/aggiorna`.
+- TheoBot reads its own container ID from Docker's mounts instead of the
+  hostname, which can keep the ID of a removed container after a recreation;
+  every update was refused with "Cannot prove TheoBot identity".
 - A job stopped before recreation reports the full cause in Telegram
   ("nessun container toccato" + reason); warnings in the log print the whole
   error chain instead of the outer message only.

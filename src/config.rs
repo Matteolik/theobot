@@ -207,12 +207,18 @@ impl Config {
             bail!("Stability interval must be shorter than verification timeout")
         }
         let docker_socket = read_var("DOCKER_SOCK", "/var/run/docker.sock");
-        // Use the namespace's default Docker hostname, not a configurable
-        // project/host label that could point at a different running bot.
-        let self_id_hint = fs::read_to_string("/etc/hostname")
-            .context("Read container hostname")?
-            .trim()
-            .to_owned();
+        // The kernel's mount table names the running container; the hostname is
+        // only a fallback because it can be stale (see `container_id`).
+        let self_id_hint = match fs::read_to_string("/proc/self/mountinfo")
+            .ok()
+            .and_then(|table| container_id(&table))
+        {
+            Some(id) => id,
+            None => fs::read_to_string("/etc/hostname")
+                .context("Read container hostname")?
+                .trim()
+                .to_owned(),
+        };
         if !Path::new(&docker_socket).is_absolute() {
             bail!("DOCKER_SOCK must be an absolute Unix socket path")
         }
@@ -280,4 +286,35 @@ impl Config {
     pub fn mutations_enabled(&self) -> bool {
         self.mode == Mode::Live
     }
+}
+
+/// Full ID of the container this process runs in, from `/proc/self/mountinfo`.
+/// Docker bind-mounts `<root>/containers/<id>/{hostname,hosts,resolv.conf}`
+/// into every container. The hostname itself is not reliable: a manager that
+/// recreates a container from its old configuration (as UGOS does) keeps the
+/// hostname, i.e. the short ID of the container that no longer exists.
+/// Returns None if no ID is found or the entries disagree.
+pub fn container_id(mountinfo: &str) -> Option<String> {
+    let mut found: Option<&str> = None;
+    for line in mountinfo.lines() {
+        let mut fields = line.split(' ');
+        let (Some(root), Some(target)) = (fields.nth(3), fields.next()) else {
+            continue;
+        };
+        if !matches!(target, "/etc/hostname" | "/etc/hosts" | "/etc/resolv.conf") {
+            continue;
+        }
+        let mut parts = root.rsplit('/').skip(1);
+        let (Some(id), Some("containers")) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+            continue;
+        }
+        if found.is_some_and(|known| known != id) {
+            return None;
+        }
+        found = Some(id);
+    }
+    found.map(str::to_owned)
 }

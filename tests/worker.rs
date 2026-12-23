@@ -239,3 +239,32 @@ fn blocked_message_shows_the_whole_cause() {
     assert!(m.contains("Cannot prove TheoBot identity"), "{m}");
     assert!(m.contains("socket said no"), "{m}");
 }
+
+#[test]
+fn container_id_comes_from_docker_mounts_not_from_the_hostname() {
+    use theobot::config::container_id;
+    let (a, b) = ("a1".repeat(32), "b2".repeat(32));
+    let line = |id: &str, file: &str| {
+        format!("812 790 0:45 /@docker/containers/{id}/{file} /etc/{file} rw,relatime - btrfs /dev/sda rw\n")
+    };
+    let table = format!(
+        "790 700 0:60 / / ro,relatime - overlay overlay ro\n{}{}{}",
+        line(&a, "resolv.conf"),
+        line(&a, "hostname"),
+        line(&a, "hosts")
+    );
+    assert_eq!(container_id(&table), Some(a.clone()));
+    // Contradictory, unrelated or malformed entries prove nothing.
+    assert_eq!(
+        container_id(&(line(&a, "hosts") + &line(&b, "hostname"))),
+        None
+    );
+    assert_eq!(
+        container_id(&format!(
+            "1 2 0:45 /containers/{a}/x /vol3/x rw - ext4 d rw"
+        )),
+        None
+    );
+    assert_eq!(container_id(&line("abc123", "hostname")), None);
+    assert_eq!(container_id(""), None);
+}

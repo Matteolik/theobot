@@ -27,8 +27,8 @@ base/action digests as appropriate, verify the release policy on GHCR, and revie
 the MIT license (confirmed by the owner on 2026-12-15).
 
 TheoBot attests its own container (name `Theo-Bot`, or `nas-bot` during the
-migration) against its default Docker container
-hostname and confirms its bind sources and destinations. It does not mount
+migration) against the container ID in the kernel's mount table
+and confirms its bind sources and destinations. It does not mount
 Docker's storage directory: free space is measured through the read-only NAS
 volume view. Persistent mount identities (named and anonymous volumes, binds)
 must be unchanged after every recreation. These checks do not protect against a malicious host

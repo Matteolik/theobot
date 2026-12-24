@@ -61,7 +61,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           docker push "$IMAGE:$VERSION"
-          # The NAS follows :weekly (numbered tags stay immutable). Point it at
+          # Numbered tags stay immutable; :weekly is the moving one. Point it at
           # the new release now instead of waiting for Monday's rebuild.
           docker tag "$IMAGE:$VERSION" "$IMAGE:weekly"
           docker push "$IMAGE:weekly"

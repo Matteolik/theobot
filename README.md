@@ -3,10 +3,8 @@
 Local-first Telegram maintenance bot for a UGREEN NASync DXP2800 running UGOS Pro.
 Rust • Tokio • Axum • Bollard • SQLite • Docker Compose (Telegram Bot API over reqwest).
 
-**Status: 1.0.0 in development, not published.** Verified against a real Docker
-engine (29.10.1) in a NAS-like layout, not yet on the NAS; the original Python
-bot is not modified. The Alpine image, hosted CI and NAS acceptance are
-tracked in VALIDATION.md.
+**Status: 1.0.0**, running on TheoNAS in place of the original Python bot. What
+was tested, and what is not proven yet, is in VALIDATION.md.
 
 ## Features
 

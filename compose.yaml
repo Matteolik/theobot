@@ -4,7 +4,7 @@
 # Do not run two bots with the same Telegram token at the same time.
 services:
   theo-bot:
-    image: ${THEOBOT_IMAGE:-ghcr.io/matteolik/theobot:weekly}
+    image: ${THEOBOT_IMAGE:-ghcr.io/matteolik/theobot:1.0.0}
     container_name: Theo-Bot
     restart: unless-stopped
     init: true

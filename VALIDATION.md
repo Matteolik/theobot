@@ -1,7 +1,7 @@
-# Validation record — 1.0.0 (unreleased)
+# Validation record — 1.0.0
 
-Legend: **executed** = run here and passed; **not executed** = still required.
-Nothing was run on the NAS, on GitHub or with real Telegram credentials.
+Sections are in chronological order. The first two describe the build of
+2026-12-15; the last ones cover the field trial and what is still unproven.
 
 ## Environment
 
@@ -47,13 +47,35 @@ The first CI run failed only in the e2e harness: the Python test registry did
 not answer Docker's HTTPS probe in a way that triggers the plain-HTTP
 fallback. Fixed in the harness (`e2e/registry.py`), not in TheoBot.
 
-## Not executed (required before 1.0.0)
+## Field trial on TheoNAS (2026-12-15 to 2026-12-24, image `:main`)
 
-- Read-only checks on the NAS (no change to anything):
-  `docker info --format '{{.DockerRootDir}} {{.Driver}} {{.ServerVersion}}'`,
-  `docker compose version`, and the Compose labels of each project
-  (`docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}} {{index .Config.Labels "com.docker.compose.project.config_files"}}' <container>`).
-- Observation mode on the NAS with a separate test bot.
-- Real Telegram API (the fake implements the same JSON methods), real Diun
-  payloads, real Uptime Kuma status page.
+Reported by the owner, with the real Telegram bot, Diun and Uptime Kuma.
+
+| Check | Result |
+| --- | --- |
+| `/status` with all Kuma monitors and the three volumes | works |
+| Diun alerts delivered with buttons | works |
+| Buttons pressed two hours after the alert | failed (expired after 10 minutes); fixed, now valid 7 days |
+| Updates from Telegram | all refused with "Cannot prove TheoBot identity" (stale hostname after a recreation); fixed on 2026-12-23 |
+| First real update after that fix | completed with success on 2026-12-23 |
+| Speed | too slow (30 s observation before every pull); fixed on 2026-12-24 |
+
+## Speed fix (2026-12-24, local Docker 29.10.1, NAS default timings)
+
+| Operation | Before | After |
+| --- | --- | --- |
+| `/status` | 0.9 s | 0.1 s |
+| `/app` | 1.0 s | 0.1 s |
+| Project already up to date | 33.0 s | 0.4 s |
+| Full update of the fixture | 77.4 s | 41.3 s |
+
+39 unit and integration tests and 22/22 end-to-end scenarios pass, the latter
+with a stale container hostname as seen on the NAS. CI must be green on the
+release commit before it is tagged.
+
+## Not proven at release time
+
+- The speed fix on the NAS itself.
+- Rollback, and a project with double confirmation (adguard, nginx,
+  tailscale), on the NAS: covered only by the automated scenarios.
 - Private registry authentication (`DOCKER_CONFIG`), long-running stability.

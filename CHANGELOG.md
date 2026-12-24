@@ -3,11 +3,11 @@
 All notable changes to TheoBot. Versions follow `1.x.y`; numbered images on
 GHCR are never overwritten.
 
-## 1.0.0 — Unreleased
+## 1.0.0 — 2026-12-24
 
-First Rust version, replacing the Python `nas-bot` of TheoNAS. Not published
-as a release yet; running on TheoNAS from the test image `:main`. Review findings are in `docs/review.md`,
-verification results in `VALIDATION.md`.
+First Rust version, replacing the Python `nas-bot` of TheoNAS, where
+it ran from the test image `:main` since 2026-12-15. Review findings are in
+`docs/review.md`, verification results in `VALIDATION.md`.
 
 ### Behaviour
 - Commands `/status`, `/app`, `/aggiorna [progetto]`, `/storico`, `/help`

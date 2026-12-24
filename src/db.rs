@@ -10,11 +10,25 @@ use std::{
     sync::{Mutex, MutexGuard},
     time::Duration,
 };
+use tokio::sync::Notify;
 
 pub type HistoryEntry = (String, String, String, i64, Option<String>);
 
 pub struct Db {
     inner: Mutex<Connection>,
+    /// New work for the worker / a new message for the outbox. Only a hint
+    /// that shortens the wait: both loops still poll the database.
+    pub job_ready: Notify,
+    pub message_ready: Notify,
+}
+
+/// Signals both loops when a writing method returns, i.e. after its commit.
+struct WakeOnDrop<'a>(&'a Db);
+impl Drop for WakeOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.job_ready.notify_one();
+        self.0.message_ready.notify_one();
+    }
 }
 
 const JOB_COLUMNS: &str = "id,project,kind,source,state,target_id,snapshot,after_images";
@@ -103,6 +117,8 @@ impl Db {
         }
         Ok(Self {
             inner: Mutex::new(c),
+            job_ready: Notify::new(),
+            message_ready: Notify::new(),
         })
     }
 
@@ -148,6 +164,7 @@ impl Db {
         message: Option<&Notice>,
         tokens: &[Confirmation],
     ) -> Result<()> {
+        let _wake = WakeOnDrop(self);
         self.tx(|tx| {
             tx.execute("DELETE FROM confirmations WHERE expires <= ?1", [now()])?;
             for t in tokens {
@@ -170,6 +187,7 @@ impl Db {
         mode: Mode,
         ttl: u64,
     ) -> Result<()> {
+        let _wake = WakeOnDrop(self);
         self.tx(|tx| {
             let raw: Option<String> = tx
                 .query_row(
@@ -353,6 +371,7 @@ impl Db {
     // Each group is dispatched transactionally: a crash never loses an event
     // between removing it from the inbox and creating a job/notification.
     pub fn dispatch_due(&self, policies: &Policies, mode: Mode, ttl: u64) -> Result<usize> {
+        let _wake = WakeOnDrop(self);
         self.tx(|tx| {
             let mut groups = BTreeMap::<String, Vec<String>>::new();
             {
@@ -538,6 +557,7 @@ impl Db {
     }
 
     pub fn finish(&self, job: &Job, state: &str, detail: &str, ttl: u64) -> Result<()> {
+        let _wake = WakeOnDrop(self);
         self.tx(|tx| {
             let saved=tx.query_row(&format!("SELECT {JOB_COLUMNS} FROM jobs WHERE id=?1"),[&job.id],decode_job)?;
             let valid=match (saved.state.as_str(),state,saved.kind.as_str()) {

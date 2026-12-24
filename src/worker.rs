@@ -6,7 +6,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use std::sync::Arc;
-use tokio::time::{sleep, Duration};
+use tokio::time::{timeout, Duration};
 use tracing::{error, info, warn};
 
 pub struct Worker {
@@ -215,7 +215,9 @@ impl Worker {
         loop {
             match self.process_one().await {
                 Ok(true) => {}
-                Ok(false) => sleep(Duration::from_secs(2)).await,
+                Ok(false) => {
+                    let _ = timeout(Duration::from_secs(2), self.db.job_ready.notified()).await;
+                }
                 // A failed persistence operation is not safe to ignore. Main will
                 // terminate; Docker restarts the container and recovery runs first.
                 Err(e) => {

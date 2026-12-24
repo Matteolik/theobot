@@ -13,6 +13,7 @@ use bollard::{
     errors::Error as DockerError,
     Docker, API_DEFAULT_VERSION,
 };
+use futures_util::{stream, StreamExt, TryStreamExt};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -37,6 +38,7 @@ struct Container {
     state: String,
     health: String,
     restart_count: i64,
+    started_at: Option<jiff::Timestamp>,
     health_declared: bool,
     mounts: Vec<MountIdentity>,
     labels: BTreeMap<String, String>,
@@ -89,6 +91,7 @@ impl Container {
                 .pointer("/RestartCount")
                 .and_then(Value::as_i64)
                 .unwrap_or(-1),
+            started_at: s(&v, "/State/StartedAt").parse().ok(),
             health_declared,
             mounts,
             labels,
@@ -98,6 +101,14 @@ impl Container {
         self.state == "running"
             && (self.health == "healthy" || (!self.health_declared && self.health.is_empty()))
             && self.restart_count >= 0
+    }
+    /// Time since the last (re)start. Docker resets StartedAt on every restart,
+    /// so this is also how long the container has run without one. Unknown or
+    /// future times count as zero.
+    fn uptime(&self, now: jiff::Timestamp) -> Duration {
+        self.started_at
+            .and_then(|start| Duration::try_from(now.duration_since(start)).ok())
+            .unwrap_or_default()
     }
     fn stopped(&self) -> bool {
         matches!(self.state.as_str(), "exited" | "created")
@@ -229,13 +240,17 @@ impl DockerEngine {
                 ..Default::default()
             }))
             .await?;
-        let mut containers = Vec::new();
-        for row in list {
-            if let Some(id) = row.id {
-                containers.push(self.inspect(&id).await?)
-            }
-        }
-        Ok(containers)
+        self.inspect_many(list.into_iter().filter_map(|row| row.id).collect())
+            .await
+    }
+    /// Inspect a few containers at a time: one by one, two dozen containers
+    /// make every command wait for the sum of the calls. Order is preserved.
+    async fn inspect_many(&self, ids: Vec<String>) -> Result<Vec<Container>> {
+        stream::iter(ids)
+            .map(|id| async move { self.inspect(&id).await })
+            .buffered(8)
+            .try_collect()
+            .await
     }
     async fn project_containers(&self, project: &str) -> Result<Vec<Container>> {
         ensure!(valid_name(project), "Invalid project name");
@@ -251,16 +266,15 @@ impl DockerEngine {
                 ..Default::default()
             }))
             .await?;
-        let mut cs = Vec::new();
-        for row in list {
-            let id = row.id.context("Missing project container ID")?;
-            let c = self.inspect(&id).await?;
-            ensure!(
-                c.project == project,
-                "Project labels changed during inspection"
-            );
-            cs.push(c);
-        }
+        let ids = list
+            .into_iter()
+            .map(|row| row.id.context("Missing project container ID"))
+            .collect::<Result<Vec<_>>>()?;
+        let cs = self.inspect_many(ids).await?;
+        ensure!(
+            cs.iter().all(|c| c.project == project),
+            "Project labels changed during inspection"
+        );
         Ok(cs)
     }
     async fn self_container(&self) -> Result<Container> {
@@ -1029,36 +1043,27 @@ impl Engine for DockerEngine {
     }
     async fn verify(&self, snapshot: &Snapshot, expected: &Images) -> Result<()> {
         let deadline = Instant::now() + self.cfg.verify_timeout;
-        let mut stable: Option<(Vec<(String, i64)>, Instant)> = None;
         while Instant::now() < deadline {
             let check = timeout_at(deadline, self.project_containers(&snapshot.spec.project)).await;
             if let Ok(Ok(cs)) = check {
-                if let Ok(signature) =
-                    self.read_current_shape(snapshot, &cs, Some(expected), false, true)
+                // Healthy now, and no container (re)started within the stable
+                // period. Containers that have been up for days pass at once.
+                let now = jiff::Timestamp::now();
+                if self
+                    .read_current_shape(snapshot, &cs, Some(expected), false, true)
+                    .is_ok()
+                    && cs
+                        .iter()
+                        .filter(|c| snapshot.active.contains_key(&c.service))
+                        .all(|c| c.uptime(now) >= self.cfg.stable_period)
                 {
-                    if stable
-                        .as_ref()
-                        .is_some_and(|(previous, _)| previous == &signature)
-                    {
-                        if stable
-                            .as_ref()
-                            .is_some_and(|(_, since)| since.elapsed() >= self.cfg.stable_period)
-                        {
-                            timeout_at(deadline, self.validate_storage(snapshot))
-                                .await
-                                .context("Filesystem verification timed out")??;
-                            return Ok(());
-                        }
-                    } else {
-                        stable = Some((signature, Instant::now()));
-                    }
-                } else {
-                    stable = None
+                    timeout_at(deadline, self.validate_storage(snapshot))
+                        .await
+                        .context("Filesystem verification timed out")??;
+                    return Ok(());
                 }
-            } else {
-                stable = None
             }
-            sleep(Duration::from_secs(3).min(deadline.saturating_duration_since(Instant::now())))
+            sleep(Duration::from_secs(1).min(deadline.saturating_duration_since(Instant::now())))
                 .await;
         }
         bail!("Project did not stabilize before verification deadline")
@@ -1162,5 +1167,28 @@ impl Engine for DockerEngine {
         )
         .await?;
         Ok(self.image_id(&pin.pin).await?.is_none())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn started(at: &str) -> Container {
+        Container::from_value(json!({"Id": "x", "State": {"StartedAt": at}})).unwrap()
+    }
+
+    #[test]
+    fn uptime_counts_from_the_last_start_and_never_guesses() {
+        let now: jiff::Timestamp = "2026-12-24T08:00:40Z".parse().unwrap();
+        let up = |at| started(at).uptime(now);
+        assert_eq!(up("2026-12-24T08:00:00Z"), Duration::from_secs(40));
+        assert!(up("2026-12-20T08:00:00.123456789Z") > Duration::from_secs(86400));
+        // Never started, in the future or unreadable: not stable yet.
+        assert_eq!(up("2026-12-24T09:00:00Z"), Duration::ZERO);
+        assert_eq!(up(""), Duration::ZERO);
+        // Docker's zero time belongs to a container that is not running, which
+        // the health check refuses before uptime matters.
+        assert!(!started("0001-01-01T00:00:00Z").healthy());
     }
 }

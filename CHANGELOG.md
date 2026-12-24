@@ -20,6 +20,10 @@ verification results in `VALIDATION.md`.
   (`NOTICE_TTL_HOURS`, default 168); the second confirmation for adguard,
   nginx, tailscale keeps the short window (`CONFIRM_TTL_SECONDS`, 600). An
   expired button now points to `/aggiorna`.
+- Faster: stability is judged from the time each container has been running,
+  so projects already up no longer wait 30 s before a pull (an up-to-date
+  project answers at once instead of after 33 s); containers are inspected in
+  parallel, and button presses and replies no longer wait for the next poll.
 - TheoBot reads its own container ID from Docker's mounts instead of the
   hostname, which can keep the ID of a removed container after a recreation;
   every update was refused with "Cannot prove TheoBot identity".

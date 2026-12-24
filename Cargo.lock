@@ -1677,6 +1677,7 @@ dependencies = [
  "axum",
  "bollard",
  "fs2",
+ "futures-util",
  "hex",
  "jiff 1.1.1",
  "nix",

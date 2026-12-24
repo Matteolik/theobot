@@ -8,7 +8,7 @@ use anyhow::{bail, Context, Result};
 use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::{json, Value};
 use std::{sync::Arc, time::Duration};
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 use tracing::warn;
 
 /// The handful of Bot API calls TheoBot needs, on the shared reqwest client.
@@ -571,7 +571,7 @@ impl Telegram {
                     }
                 }
             } else {
-                sleep(Duration::from_secs(1)).await
+                let _ = timeout(Duration::from_secs(1), self.db.message_ready.notified()).await;
             }
         }
     }
